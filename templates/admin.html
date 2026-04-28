@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Uber ML</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #ecf0f1;
+            color: #2c3e50;
+            overflow-x: hidden;
+        }
+
+        .dashboard {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: #34495e;
+            color: white;
+            padding: 20px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid #2c3e50;
+            text-align: center;
+        }
+
+        .sidebar-header h2 {
+            color: #ecf0f1;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin: 5px 0;
+        }
+
+        .sidebar-menu a {
+            display: block;
+            padding: 15px 20px;
+            color: #bdc3c7;
+            text-decoration: none;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-menu a:hover, .sidebar-menu a.active {
+            background: #2c3e50;
+            color: #ecf0f1;
+            border-left-color: #3498db;
+        }
+
+        .sidebar-menu i {
+            margin-right: 10px;
+            width: 20px;
+        }
+
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 20px;
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .card h3 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-bottom: 20px;
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .complaint-item, .feedback-item, .ride-item, .ride-history-row {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f9f9f9;
+        }
+
+        .ride-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .ride-history-table {
+            overflow-x: auto;
+        }
+
+        .ride-history-table table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .ride-history-table th,
+        .ride-history-table td {
+            padding: 12px 10px;
+            border: 1px solid #ccc;
+            text-align: left;
+        }
+
+        .ride-history-table th {
+            background: #3498db;
+            color: white;
+        }
+
+        .complaint-item h4, .feedback-item h4 {
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+
+        .complaint-item p, .feedback-item p {
+            margin: 5px 0;
+            color: #7f8c8d;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-pending {
+            background: #f39c12;
+            color: white;
+        }
+
+        .status-completed {
+            background: #27ae60;
+            color: white;
+        }
+
+        .status-accepted {
+            background: #3498db;
+            color: white;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: relative;
+                height: auto;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+            .sidebar-menu {
+                display: flex;
+                flex-wrap: wrap;
+            }
+            .sidebar-menu li {
+                flex: 1 1 50%;
+            }
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-cog"></i> Admin</h2>
+                <p>Dashboard</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="#" data-section="analytics" class="active"><i class="fas fa-chart-line"></i> Analytics Overview</a></li>
+                <li><a href="#" data-section="rides"><i class="fas fa-car"></i> All Rides</a></li>
+                <li><a href="#" data-section="users"><i class="fas fa-users"></i> Users</a></li>
+                <li><a href="#" data-section="complaints"><i class="fas fa-exclamation-triangle"></i> Complaints</a></li>
+                <li><a href="#" data-section="feedback"><i class="fas fa-star"></i> Feedback Monitor</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- Analytics Overview Section -->
+            <div id="analytics" class="section active">
+                <div class="analytics-grid">
+                    <div class="card">
+                        <h3><i class="fas fa-dollar-sign"></i> Total Earnings</h3>
+                        <div class="chart-container">
+                            <canvas id="earnings-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-tasks"></i> Ride Status Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="status-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-clock"></i> Peak Hour Demand</h3>
+                        <div class="chart-container">
+                            <canvas id="demand-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- All Rides Section -->
+            <div id="rides" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-history"></i> Ride History</h3>
+                    <div class="ride-summary">
+                        <div><strong>Total rides:</strong> <span id="summary-total-rides">0</span></div>
+                        <div><strong>Total earnings:</strong> $<span id="summary-total-earnings">0.00</span></div>
+                        <div><strong>Average fare:</strong> $<span id="summary-average-fare">0.00</span></div>
+                        <div><strong>Average distance:</strong> <span id="summary-average-distance">0.00</span> km</div>
+                        <div><strong>Top driver:</strong> <span id="summary-top-driver">N/A</span></div>
+                    </div>
+                    <div class="ride-history-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Pickup</th>
+                                    <th>Dropoff</th>
+                                    <th>Fare ($)</th>
+                                    <th>Distance (km)</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ride-history-body">
+                                {% if rides %}
+                                  {% for ride in rides %}
+                                  <tr class="ride-history-row">
+                                    <td>{{ ride.customer_name }}</td>
+                                    <td>{{ ride.driver_name if ride.driver_name else 'Pending' }}</td>
+                                    <td>${{ "%.2f"|format(ride.fare) }}</td>
+                                    <td>{{ "%.2f"|format(ride.distance) }}</td>
+                                    <td>{{ ride.pickup }} → {{ ride.destination }}</td>
+                                    <td><span class="status-badge status-completed">{{ ride.status }}</span></td>
+                                  </tr>
+                                  {% endfor %}
+                                {% else %}
+                                  <tr>
+                                    <td colspan="6" style="text-align:center; padding:20px; color:#7f8c8d;">No completed rides yet.</td>
+                                  </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users Section -->
+            <div id="users" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-users"></i> User Management</h3>
+                    <div id="user-stats">
+                        <p><strong>Total Customers:</strong> <span id="total-customers">0</span></p>
+                        <p><strong>Total Drivers:</strong> <span id="total-drivers">0</span></p>
+                        <p><strong>Active Rides:</strong> <span id="active-rides">0</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Complaints Section -->
+            <div id="complaints" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Customer Complaints</h3>
+                    <div id="complaints-list">
+                        <!-- Complaints will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Monitor Section -->
+            <div id="feedback" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-star"></i> Customer Feedback</h3>
+                    <div id="feedback-list">
+                        <!-- Feedback will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // ✅ Backend Data: Capture backend rides, feedback, and analytics passed from Flask template
+        let backendRides = {{ rides | tojson }};
+        let backendFeedback = {{ feedback | tojson }};
+        let backendAnalytics = {{ analytics | tojson }};
+        console.log('📊 Backend completed rides available on page load:', backendRides.length);
+        console.log('📊 Backend feedback available on page load:', backendFeedback.length);
+        console.log('📊 Backend analytics available on page load:', backendAnalytics);
+        
+        // Sidebar navigation
+        document.querySelectorAll('.sidebar-menu a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const sectionId = this.getAttribute('data-section');
+                
+                // Hide all sections
+                document.querySelectorAll('.section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                
+                // Show selected section
+                document.getElementById(sectionId).classList.add('active');
+                
+                // Update active link
+                document.querySelectorAll('.sidebar-menu a').forEach(a => {
+                    a.classList.remove('active');
+                });
+                this.classList.add('active');
+            });
+        });
+
+        // Load analytics data from backend
+        function loadAnalytics() {
+            // Use backend analytics data instead of localStorage
+            const analytics = backendAnalytics;
+            
+            // Update summary stats in All Rides section
+            document.getElementById('summary-total-rides').textContent = analytics.total_rides;
+            document.getElementById('summary-total-earnings').textContent = `$${analytics.total_revenue.toFixed(2)}`;
+            document.getElementById('summary-average-fare').textContent = `$${analytics.avg_fare.toFixed(2)}`;
+            document.getElementById('summary-top-driver').textContent = analytics.top_driver;
+            
+            // Mock earnings chart data (since we don't have historical data)
+            const mockDates = [];
+            const mockEarnings = [];
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                mockDates.push(date.toLocaleDateString());
+                mockEarnings.push(Math.random() * 100 + 50); // Mock data
+            }
+            
+            const earningsCtx = document.getElementById('earnings-chart').getContext('2d');
+            new Chart(earningsCtx, {
+                type: 'bar',
+                data: {
+                    labels: mockDates,
+                    datasets: [{
+                        label: 'Daily Earnings ($)',
+                        data: mockEarnings,
+                        backgroundColor: '#3498db'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+            
+            // Status chart using backend data
+            const statusCounts = {
+                'Completed': analytics.total_rides,
+                'Active': analytics.active_rides,
+                'Pending': 0
+            };
+            
+            const statusCtx = document.getElementById('status-chart').getContext('2d');
+            new Chart(statusCtx, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(statusCounts),
+                    datasets: [{
+                        data: Object.values(statusCounts),
+                        backgroundColor: ['#27ae60', '#f39c12', '#e74c3c']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+            
+            // Demand chart (mock data)
+            const hours = Array.from({length: 24}, (_, i) => i);
+            const demands = hours.map(hour => Math.sin(hour / 24 * 2 * Math.PI) * 5 + 10); // Mock sine wave
+            
+            const demandCtx = document.getElementById('demand-chart').getContext('2d');
+            new Chart(demandCtx, {
+                type: 'line',
+                data: {
+                    labels: hours.map(h => `${h}:00`),
+                    datasets: [{
+                        label: 'Rides per Hour',
+                        data: demands,
+                        borderColor: '#e74c3c',
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        // Load live rides
+        function loadLiveRides() {
+            const currentRide = JSON.parse(localStorage.getItem('current_ride'));
+            const liveRidesDiv = document.getElementById('live-rides');
+            
+            if (currentRide) {
+                liveRidesDiv.innerHTML = `
+                    <div class="ride-item">
+                        <h4>Ride ID: ${currentRide.id}</h4>
+                        <p><strong>Pickup:</strong> ${currentRide.pickup}</p>
+                        <p><strong>Destination:</strong> ${currentRide.destination}</p>
+                        <p><strong>Fare:</strong> $${currentRide.fare}</p>
+                        <span class="status-badge status-${currentRide.status.toLowerCase()}">${currentRide.status}</span>
+                    </div>
+                `;
+            } else {
+                liveRidesDiv.innerHTML = '<p>No active rides at the moment.</p>';
+            }
+        }
+
+        // Load ride history from completed rides only
+        function loadRideHistory() {
+            // First, try to fetch fresh data from backend API
+            fetch('/get_rides')
+                .then(response => response.json())
+                .then(data => {
+                    backendRides = data.completed_rides;
+                    console.log('✅ Fresh rides fetched from backend:', backendRides.length);
+                    renderRideHistory(backendRides);
+                })
+                .catch(error => {
+                    console.warn('⚠️ Could not fetch from backend API, using template data:', error);
+                    renderRideHistory(backendRides);
+                });
+        }
+        
+        // Render ride history table
+        function renderRideHistory(history) {
+            const historyBody = document.getElementById('ride-history-body');
+            const totalRidesEl = document.getElementById('summary-total-rides');
+            const totalEarningsEl = document.getElementById('summary-total-earnings');
+            const averageFareEl = document.getElementById('summary-average-fare');
+            const averageDistanceEl = document.getElementById('summary-average-distance');
+            const topDriverEl = document.getElementById('summary-top-driver');
+
+            if (history.length === 0) {
+                historyBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" style="text-align:center; padding:20px; color:#7f8c8d;">No completed rides yet.</td>
+                    </tr>
+                `;
+                totalRidesEl.textContent = '0';
+                totalEarningsEl.textContent = '0.00';
+                averageFareEl.textContent = '0.00';
+                averageDistanceEl.textContent = '0.00';
+                topDriverEl.textContent = 'N/A';
+                return;
+            }
+
+            let totalEarnings = 0;
+            let totalDistance = 0;
+            const driverCounts = {};
+
+            historyBody.innerHTML = history.map(ride => {
+                const fare = Number(ride.fare || 0);
+                const distance = Number(ride.distance || 0);
+                totalEarnings += fare;
+                totalDistance += distance;
+                
+                const driver = ride.driver_name || ride.suggested_driver || 'Unknown';
+                driverCounts[driver] = (driverCounts[driver] || 0) + 1;
+                
+                // Get timestamp or use current date
+                const timestamp = ride.timestamp ? new Date(ride.timestamp).toLocaleString() : new Date().toLocaleString();
+                
+                return `
+                    <tr class="ride-history-row">
+                        <td>${timestamp}</td>
+                        <td>${ride.source || ride.pickup || ''}</td>
+                        <td>${ride.destination || ''}</td>
+                        <td>$${fare.toFixed(2)}</td>
+                        <td>${distance.toFixed(2)}</td>
+                        <td><span class="status-badge status-completed">${ride.status || 'Completed'}</span></td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Use backend analytics for summary stats
+            totalRidesEl.textContent = backendAnalytics.total_rides;
+            totalEarningsEl.textContent = backendAnalytics.total_revenue.toFixed(2);
+            averageFareEl.textContent = backendAnalytics.avg_fare.toFixed(2);
+            averageDistanceEl.textContent = (totalDistance / history.length).toFixed(2); // Still calculate distance locally
+            topDriverEl.textContent = backendAnalytics.top_driver;
+        }
+
+        // Load user stats from backend analytics
+        function loadUserStats() {
+            document.getElementById('total-customers').textContent = '1'; // Mock - could be enhanced
+            document.getElementById('total-drivers').textContent = backendAnalytics.total_drivers;
+            document.getElementById('active-rides').textContent = backendAnalytics.active_rides;
+        }
+
+        // Load complaints
+        function loadComplaints() {
+            const complaints = JSON.parse(localStorage.getItem('complaints') || '[]');
+            const complaintsList = document.getElementById('complaints-list');
+            
+            if (complaints.length === 0) {
+                complaintsList.innerHTML = '<p>No complaints received.</p>';
+                return;
+            }
+            
+            complaintsList.innerHTML = complaints.map(complaint => `
+                <div class="complaint-item">
+                    <h4>${complaint.subject}</h4>
+                    <p><strong>Type:</strong> ${complaint.type}</p>
+                    <p><strong>Message:</strong> ${complaint.message}</p>
+                    <p><strong>Date:</strong> ${new Date(complaint.timestamp).toLocaleString()}</p>
+                </div>
+            `).join('');
+        }
+
+        // Load feedback
+        function loadFeedback() {
+            fetch('/get_feedback')
+                .then(response => response.json())
+                .then(data => {
+                    const feedbacks = data.feedback || backendFeedback || [];
+                    const feedbackList = document.getElementById('feedback-list');
+                    
+                    if (feedbacks.length === 0) {
+                        feedbackList.innerHTML = '<p>No feedback received.</p>';
+                        return;
+                    }
+                    
+                    feedbackList.innerHTML = feedbacks.map(feedback => `
+                        <div class="feedback-item">
+                            <h4>${feedback.customer} → ${feedback.driver} (${feedback.rating}/5) <i class="fas fa-star" style="color: gold;"></i></h4>
+                            <p><strong>Comment:</strong> ${feedback.comment}</p>
+                            <p><strong>Ride ID:</strong> ${feedback.ride_id || 'N/A'}</p>
+                            <p><strong>Date:</strong> ${new Date(feedback.timestamp).toLocaleString()}</p>
+                        </div>
+                    `).join('');
+                })
+                .catch(error => {
+                    console.warn('⚠️ Could not fetch feedback from backend, using template/local fallback:', error);
+                    const feedbacks = backendFeedback || JSON.parse(localStorage.getItem('feedbacks') || '[]');
+                    const feedbackList = document.getElementById('feedback-list');
+                    
+                    if (feedbacks.length === 0) {
+                        feedbackList.innerHTML = '<p>No feedback received.</p>';
+                        return;
+                    }
+                    
+                    feedbackList.innerHTML = feedbacks.map(feedback => `
+                        <div class="feedback-item">
+                            <h4>${feedback.customer || 'Customer'} → ${feedback.driver || 'Driver'} (${feedback.rating}/5) <i class="fas fa-star" style="color: gold;"></i></h4>
+                            <p><strong>Comment:</strong> ${feedback.comment || feedback.message || ''}</p>
+                            <p><strong>Ride ID:</strong> ${feedback.ride_id || 'N/A'}</p>
+                            <p><strong>Date:</strong> ${new Date(feedback.timestamp).toLocaleString()}</p>
+                        </div>
+                    `).join('');
+                });
+        }
+
+        // Initialize
+        loadAnalytics();
+        loadLiveRides();
+        loadRideHistory();
+        loadUserStats();
+        loadComplaints();
+        loadFeedback();
+
+        // Refresh data every 5 seconds
+        setInterval(() => {
+            loadLiveRides();
+            loadRideHistory();
+            loadUserStats();
+            loadComplaints();
+            loadFeedback();
+        }, 5000);
+    </script>
+</body>
+</html>

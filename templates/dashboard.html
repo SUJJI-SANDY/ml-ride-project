@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Uber Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+background:#111;
+color:white;
+font-family:Arial;
+text-align:center;
+}
+
+h1{
+margin-top:20px;
+}
+
+.chart{
+width:80%;
+margin:40px auto;
+background:#222;
+padding:20px;
+border-radius:10px;
+}
+
+canvas{
+max-width:100%;
+}
+</style>
+</head>
+
+<body>
+
+<h1>📊 Uber Data Analytics Dashboard</h1>
+
+<div class="chart">
+<h3>🚕 Trips per Hour</h3>
+<canvas id="chart1"></canvas>
+</div>
+
+<div class="chart">
+<h3>💰 Avg Fare per Hour</h3>
+<canvas id="chart2"></canvas>
+</div>
+
+<div class="chart">
+<h3>📏 Distance Distribution</h3>
+<canvas id="chart3"></canvas>
+</div>
+
+<div class="chart">
+<h3>📈 Fare vs Distance</h3>
+<canvas id="chart4"></canvas>
+</div>
+
+<script>
+
+// Chart 1
+new Chart(document.getElementById('chart1'),{
+type:'bar',
+data:{
+labels: {{trips_hour_x|tojson}},
+datasets:[{
+label:'Trips',
+data: {{trips_hour_y|tojson}}
+}]
+}
+});
+
+// Chart 2
+new Chart(document.getElementById('chart2'),{
+type:'line',
+data:{
+labels: {{fare_hour_x|tojson}},
+datasets:[{
+label:'Avg Fare',
+data: {{fare_hour_y|tojson}}
+}]
+}
+});
+
+// Chart 3
+new Chart(document.getElementById('chart3'),{
+type:'bar',
+data:{
+labels: {{distance_data|tojson}},
+datasets:[{
+label:'Distance',
+data: {{distance_data|tojson}}
+}]
+}
+});
+
+// Chart 4
+new Chart(document.getElementById('chart4'),{
+type:'scatter',
+data:{
+datasets:[{
+label:'Fare vs Distance',
+data: {{ scatter_x|zip(scatter_y)|list|tojson }}
+}]
+}
+});
+
+</script>
+
+</body>
+</html>

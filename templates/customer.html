@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard - Uber ML</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+
+        .dashboard {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid #34495e;
+            text-align: center;
+        }
+
+        .sidebar-header h2 {
+            color: #ecf0f1;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin: 5px 0;
+        }
+
+        .sidebar-menu a {
+            display: block;
+            padding: 15px 20px;
+            color: #bdc3c7;
+            text-decoration: none;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-menu a:hover, .sidebar-menu a.active {
+            background: #34495e;
+            color: #ecf0f1;
+            border-left-color: #3498db;
+        }
+
+        .sidebar-menu i {
+            margin-right: 10px;
+            width: 20px;
+        }
+
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 20px;
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .card h3 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn-success {
+            background: #27ae60;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+        }
+
+        .status-card {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .status-card i {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            color: #3498db;
+        }
+
+        .ride-history {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .ride-item {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f9f9f9;
+        }
+
+        .ride-item.completed {
+            background: #d4edda;
+            border-color: #c3e6cb;
+        }
+
+        #map {
+            height: 400px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        .feedback-form textarea {
+            height: 100px;
+            resize: vertical;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: relative;
+                height: auto;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+            .sidebar-menu {
+                display: flex;
+                flex-wrap: wrap;
+            }
+            .sidebar-menu li {
+                flex: 1 1 50%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-taxi"></i> Customer</h2>
+                <p>Dashboard</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="#" data-section="profile"><i class="fas fa-user"></i> Profile Update</a></li>
+                <li><a href="#" data-section="book-ride"><i class="fas fa-car"></i> Book a Ride</a></li>
+                <li><a href="#" data-section="ride-status"><i class="fas fa-clock"></i> Current Ride Status</a></li>
+                <li><a href="#" data-section="ride-history"><i class="fas fa-history"></i> Ride History</a></li>
+                <li><a href="#" data-section="help"><i class="fas fa-question-circle"></i> Help Desk</a></li>
+                <li><a href="#" data-section="feedback"><i class="fas fa-star"></i> Feedback</a></li>
+                <li><a href="#" data-section="ratings"><i class="fas fa-thumbs-up"></i> Ratings</a></li>
+                <li><a href="#" data-section="coupons"><i class="fas fa-tags"></i> Coupons</a></li>
+                <li><a href="#" data-section="premium"><i class="fas fa-crown"></i> Premium</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- Profile Update Section -->
+            <div id="profile" class="section active">
+                <div class="card">
+                    <h3>Profile Update</h3>
+                    <form id="profile-form">
+                        <div class="form-group">
+                            <label for="name">Full Name</label>
+                            <input type="text" id="name" placeholder="Enter your full name">
+                        </div>
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" placeholder="Enter your email">
+                        </div>
+                        <div class="form-group">
+                            <label for="phone">Phone</label>
+                            <input type="tel" id="phone" placeholder="Enter your phone number">
+                        </div>
+                        <button type="submit" class="btn">Update Profile</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Book a Ride Section -->
+            <div id="book-ride" class="section">
+                <div class="card">
+                    <h3>Book a Ride</h3>
+                    <div class="form-group">
+                        <label for="pickup">Pickup Location</label>
+                        <input type="text" id="pickup" placeholder="Enter pickup location">
+                    </div>
+                    <div class="form-group">
+                        <label for="destination">Destination</label>
+                        <input type="text" id="destination" placeholder="Enter destination">
+                    </div>
+                    <button id="get-estimate" class="btn">Get ML Estimate</button>
+                    <button id="test-route-btn" class="btn" style="background: #95a5a6; margin-left: 10px;">📍 Use Test Route</button>
+                    <p id="estimate-message" style="display: none; margin-top: 15px; color: #e74c3c; font-weight: 600;"></p>
+                    <div id="estimate-result" style="display: none; margin-top: 20px;">
+                        <h4>Estimated Fare Summary</h4>
+                        <div id="fare-summary" style="padding: 15px; background: #f7f9fb; border-radius: 8px; border: 1px solid #e1e8f0;"></div>
+                        <p id="fare-details"></p>
+                    </div>
+                    <button id="book-ride-btn" class="btn btn-success" style="display: none; margin-top: 20px;">Book Ride</button>
+                </div>
+                <div id="map"></div>
+            </div>
+
+            <!-- Current Ride Status Section -->
+            <div id="ride-status" class="section">
+                <div class="card status-card">
+                    <i class="fas fa-search"></i>
+                    <h3>No Active Booking</h3>
+                    <p>Your ride status will appear here once you book a ride.</p>
+                </div>
+            </div>
+
+            <!-- Ride History Section -->
+            <div id="ride-history" class="section">
+                <div class="card">
+                    <h3>Ride History</h3>
+                    <div id="history-list" class="ride-history">
+                        <!-- Ride history items will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Help Desk Section -->
+            <div id="help" class="section">
+                <div class="card">
+                    <h3>Help Desk</h3>
+                    <form id="help-form" class="feedback-form">
+                        <div class="form-group">
+                            <label for="help-subject">Subject</label>
+                            <input type="text" id="help-subject" placeholder="Brief description of your issue">
+                        </div>
+                        <div class="form-group">
+                            <label for="help-message">Message</label>
+                            <textarea id="help-message" placeholder="Describe your issue in detail"></textarea>
+                        </div>
+                        <button type="submit" class="btn">Submit Help Request</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Feedback Section -->
+            <div id="feedback" class="section">
+                <div class="card">
+                    <h3>Feedback</h3>
+                    <form id="feedback-form" class="feedback-form">
+                        <div class="form-group">
+                            <label for="feedback-rating">Rating (1-5)</label>
+                            <input type="number" id="feedback-rating" min="1" max="5" placeholder="Rate your experience">
+                        </div>
+                        <div class="form-group">
+                            <label for="feedback-message">Feedback</label>
+                            <textarea id="feedback-message" placeholder="Share your feedback"></textarea>
+                        </div>
+                        <button type="submit" class="btn">Submit Feedback</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Ratings Section -->
+            <div id="ratings" class="section">
+                <div class="card">
+                    <h3>Your Ratings</h3>
+                    <p>Average Rating: <span id="avg-rating">4.5</span> <i class="fas fa-star" style="color: gold;"></i></p>
+                    <p>Total Rides: <span id="total-rides">15</span></p>
+                </div>
+            </div>
+
+            <!-- Coupons Section -->
+            <div id="coupons" class="section">
+                <div class="card">
+                    <h3>Available Coupons</h3>
+                    <div id="coupons-list">
+                        <div class="coupon-item">
+                            <h4>10% Off Next Ride</h4>
+                            <p>Code: SAVE10</p>
+                            <p>Valid until: 2024-12-31</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Premium Section -->
+            <div id="premium" class="section">
+                <div class="card">
+                    <h3>Premium Membership</h3>
+                    <p>Upgrade to Premium for priority booking and exclusive benefits!</p>
+                    <button class="btn btn-success">Upgrade to Premium</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Sidebar navigation
+        document.querySelectorAll('.sidebar-menu a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const sectionId = this.getAttribute('data-section');
+                
+                // Hide all sections
+                document.querySelectorAll('.section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                
+                // Show selected section
+                document.getElementById(sectionId).classList.add('active');
+                
+                // Update active link
+                document.querySelectorAll('.sidebar-menu a').forEach(a => {
+                    a.classList.remove('active');
+                });
+                this.classList.add('active');
+            });
+        });
+
+        // Profile form submission
+        document.getElementById('profile-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const phone = document.getElementById('phone').value;
+            
+            localStorage.setItem('customer_profile', JSON.stringify({name, email, phone}));
+            alert('Profile updated successfully!');
+        });
+
+        // Load profile data
+        const profileData = JSON.parse(localStorage.getItem('customer_profile') || '{}');
+        document.getElementById('name').value = profileData.name || '';
+        document.getElementById('email').value = profileData.email || '';
+        document.getElementById('phone').value = profileData.phone || '';
+
+        // Test Route with hardcoded coordinates
+        document.getElementById('test-route-btn').addEventListener('click', function() {
+            const testRoute = {
+                pickup: 'Central Park, New York, NY',
+                destination: 'Times Square, New York, NY',
+                lat1: 40.7829,
+                lon1: -73.9654,
+                lat2: 40.7580,
+                lon2: -73.9855,
+                distance: 1.45,
+                time: 15,
+                estimated_fare: 12.50
+            };
+
+            document.getElementById('pickup').value = testRoute.pickup;
+            document.getElementById('destination').value = testRoute.destination;
+            document.getElementById('estimate-message').style.display = 'none';
+
+            currentEstimate = testRoute;
+            showRoute(testRoute.lat1, testRoute.lon1, testRoute.lat2, testRoute.lon2);
+            document.getElementById('fare-summary').innerHTML = formatFareSummary(testRoute.estimated_fare);
+            document.getElementById('estimate-result').style.display = 'block';
+            document.getElementById('book-ride-btn').style.display = 'block';
+            document.getElementById('fare-details').innerHTML = `
+                <strong>Distance:</strong> ${testRoute.distance} km<br>
+                <strong>Estimated Time:</strong> ${testRoute.time} minutes<br>
+                <strong>Total Fare:</strong> $${testRoute.estimated_fare}
+            `;
+        });
+
+        // Original Get Estimate functionality
+        let map;
+        let routeControl;
+        let currentEstimate = null;
+
+        document.getElementById('get-estimate').addEventListener('click', async function() {
+            const pickup = document.getElementById('pickup').value;
+            const destination = document.getElementById('destination').value;
+            
+            if (!pickup || !destination) {
+                alert('Please enter both pickup and destination locations.');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({pickup, destination})
+                });
+                
+                const data = await response.json();
+                
+                const messageEl = document.getElementById('estimate-message');
+                messageEl.style.display = 'none';
+                messageEl.textContent = '';
+
+                if (data.error) {
+                    messageEl.textContent = 'Unable to find the location. Please try a different address.';
+                    messageEl.style.display = 'block';
+                    return;
+                }
+                
+                currentEstimate = data;
+                
+                // Show map with route
+                showRoute(data.lat1, data.lon1, data.lat2, data.lon2);
+                
+                document.getElementById('fare-summary').innerHTML = formatFareSummary(data.estimated_fare);
+                
+                document.getElementById('estimate-result').style.display = 'block';
+                document.getElementById('book-ride-btn').style.display = 'block';
+                
+                document.getElementById('fare-details').innerHTML = `
+                    <strong>Distance:</strong> ${data.distance} km<br>
+                    <strong>Estimated Time:</strong> ${data.time} minutes<br>
+                    <strong>Total Fare:</strong> $${data.estimated_fare}
+                `;
+                
+            } catch (error) {
+                const messageEl = document.getElementById('estimate-message');
+                messageEl.textContent = 'Unable to get estimate right now. Please check your network or try again later.';
+                messageEl.style.display = 'block';
+            }
+        });
+
+        function showRoute(lat1, lon1, lat2, lon2) {
+            if (map) {
+                map.remove();
+            }
+            
+            map = L.map('map').setView([(lat1 + lat2) / 2, (lon1 + lon2) / 2], 12);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+            
+            // Add markers
+            L.marker([lat1, lon1]).addTo(map).bindPopup('Pickup Location');
+            L.marker([lat2, lon2]).addTo(map).bindPopup('Destination');
+            
+            // Add route (simplified line)
+            L.polyline([[lat1, lon1], [lat2, lon2]], {color: 'blue', weight: 4}).addTo(map);
+        }
+
+        function formatFareSummary(totalFare) {
+            const baseFare = 2.5;
+            const distanceCost = Math.max(totalFare - baseFare, 0);
+            return `
+                <p><strong>Base Fare:</strong> $${baseFare.toFixed(2)}</p>
+                <p><strong>Distance Cost:</strong> $${distanceCost.toFixed(2)}</p>
+                <p><strong>Total Fare:</strong> $${totalFare.toFixed(2)}</p>
+            `;
+        }
+
+        // Book ride
+        document.getElementById('book-ride-btn').addEventListener('click', function() {
+            if (!currentEstimate) return;
+            
+            const customerProfile = JSON.parse(localStorage.getItem('customer_profile') || '{}');
+            
+            const ride = {
+                id: Date.now(),
+                customer_name: customerProfile.name || 'Customer',
+                pickup: document.getElementById('pickup').value,
+                destination: document.getElementById('destination').value,
+                fare: currentEstimate.estimated_fare,
+                distance: currentEstimate.distance,
+                time: currentEstimate.time,
+                status: 'Pending',
+                timestamp: new Date().toISOString()
+            };
+            
+            // 📤 SEND TO BACKEND: Submit booking to server
+            fetch('/book_ride', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(ride)
+            }).then(response => response.json()).then(data => {
+                console.log('✅ Ride sent to backend booking:', data);
+                console.log('📊 Active rides on server:', data.active_rides);
+            }).catch(error => {
+                console.error('❌ Error booking ride:', error);
+            });
+            
+            // Also store locally for frontend
+            localStorage.setItem('current_ride', JSON.stringify(ride));
+            
+            // Update ride status section
+            updateRideStatus();
+            
+            alert('✅ Ride booked successfully! Waiting for driver...');
+            
+            // Switch to ride status
+            document.querySelector('[data-section="ride-status"]').click();
+        });
+
+        function updateRideStatus() {
+            const ride = JSON.parse(localStorage.getItem('current_ride'));
+            const statusCard = document.querySelector('#ride-status .status-card');
+            
+            if (ride) {
+                if (ride.status === 'Pending') {
+                    statusCard.innerHTML = `
+                        <i class="fas fa-clock" style="color: #f39c12;"></i>
+                        <h3>Searching for Driver...</h3>
+                        <p>Please wait while we find you a driver.</p>
+                        <div class="ride-details">
+                            <p><strong>Pickup:</strong> ${ride.pickup}</p>
+                            <p><strong>Destination:</strong> ${ride.destination}</p>
+                            <p><strong>Estimated Fare:</strong> $${ride.fare}</p>
+                        </div>
+                    `;
+                } else if (ride.status === 'Accepted') {
+                    statusCard.innerHTML = `
+                        <i class="fas fa-check-circle" style="color: #27ae60;"></i>
+                        <h3>Driver 1 has accepted your request!</h3>
+                        <p>Your ride is on the way.</p>
+                        <div class="ride-details">
+                            <p><strong>Pickup:</strong> ${ride.pickup}</p>
+                            <p><strong>Destination:</strong> ${ride.destination}</p>
+                            <p><strong>Estimated Fare:</strong> $${ride.fare}</p>
+                        </div>
+                    `;
+                } else if (ride.status === 'Completed') {
+                    statusCard.innerHTML = `
+                        <i class="fas fa-check-circle" style="color: #27ae60;"></i>
+                        <h3>Ride Completed</h3>
+                        <p>Thank you for using Uber!</p>
+                    `;
+                }
+            } else {
+                statusCard.innerHTML = `
+                    <i class="fas fa-search"></i>
+                    <h3>No Active Booking</h3>
+                    <p>Your ride status will appear here once you book a ride.</p>
+                `;
+            }
+        }
+
+        // Load ride status on page load
+        updateRideStatus();
+
+        // Help form
+        document.getElementById('help-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const subject = document.getElementById('help-subject').value;
+            const message = document.getElementById('help-message').value;
+            
+            const complaints = JSON.parse(localStorage.getItem('complaints') || '[]');
+            complaints.push({subject, message, type: 'help', timestamp: new Date().toISOString()});
+            localStorage.setItem('complaints', JSON.stringify(complaints));
+            
+            alert('Help request sent to Admin and Driver');
+            this.reset();
+        });
+
+        // Feedback form
+        document.getElementById('feedback-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const rating = document.getElementById('feedback-rating').value;
+            const message = document.getElementById('feedback-message').value;
+            const customerProfile = JSON.parse(localStorage.getItem('customer_profile') || '{}');
+            const rideHistory = JSON.parse(localStorage.getItem('ride_history') || '[]');
+            const latestRide = rideHistory[rideHistory.length - 1] || {};
+            
+            const feedbackData = {
+                customer: customerProfile.name || 'Customer',
+                driver: latestRide.driver_name || latestRide.driver || 'Driver',
+                rating: Number(rating),
+                comment: message,
+                ride_id: latestRide.id || null,
+                timestamp: new Date().toISOString()
+            };
+            
+            fetch('/submit_feedback', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(feedbackData)
+            }).then(response => response.json()).then(data => {
+                console.log('✅ Feedback sent to backend:', data);
+            }).catch(error => {
+                console.error('❌ Error submitting feedback:', error);
+            });
+            
+            const feedbacks = JSON.parse(localStorage.getItem('feedbacks') || '[]');
+            feedbacks.push(feedbackData);
+            localStorage.setItem('feedbacks', JSON.stringify(feedbacks));
+            
+            alert('Feedback sent to Admin and Driver');
+            this.reset();
+        });
+
+        // Load ride history
+        function loadRideHistory() {
+            const history = JSON.parse(localStorage.getItem('ride_history') || '[]');
+            const historyList = document.getElementById('history-list');
+            
+            if (history.length === 0) {
+                historyList.innerHTML = '<p>No ride history available.</p>';
+                return;
+            }
+            
+            historyList.innerHTML = history.map(ride => `
+                <div class="ride-item completed">
+                    <h4>${ride.pickup} → ${ride.destination}</h4>
+                    <p><strong>Date:</strong> ${new Date(ride.timestamp).toLocaleDateString()}</p>
+                    <p><strong>Distance:</strong> ${ride.distance} km</p>
+                    <p><strong>Fare:</strong> $${ride.fare}</p>
+                    <p><strong>Status:</strong> ${ride.status}</p>
+                </div>
+            `).join('');
+        }
+
+        loadRideHistory();
+
+        // Check for ride status updates every 2 seconds
+        setInterval(() => {
+            updateRideStatus();
+            loadRideHistory();
+        }, 2000);
+    </script>
+</body>
+</html>

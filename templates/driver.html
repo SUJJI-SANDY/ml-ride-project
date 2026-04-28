@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Dashboard - Uber ML</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #1a1a1a;
+            color: #ecf0f1;
+            overflow-x: hidden;
+        }
+
+        .dashboard {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid #34495e;
+            text-align: center;
+        }
+
+        .sidebar-header h2 {
+            color: #ecf0f1;
+            margin-bottom: 10px;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin: 5px 0;
+        }
+
+        .sidebar-menu a {
+            display: block;
+            padding: 15px 20px;
+            color: #bdc3c7;
+            text-decoration: none;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-menu a:hover, .sidebar-menu a.active {
+            background: #34495e;
+            color: #ecf0f1;
+            border-left-color: #e74c3c;
+        }
+
+        .sidebar-menu i {
+            margin-right: 10px;
+            width: 20px;
+        }
+
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 20px;
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        .card {
+            background: #34495e;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .card h3 {
+            margin-bottom: 15px;
+            color: #ecf0f1;
+            border-bottom: 2px solid #e74c3c;
+            padding-bottom: 10px;
+        }
+
+        .btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #c0392b;
+        }
+
+        .btn-success {
+            background: #27ae60;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+        }
+
+        .job-card {
+            background: #2c3e50;
+            border: 1px solid #e74c3c;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            animation: pulse 2s infinite;
+        }
+
+        .job-card h4 {
+            color: #ecf0f1;
+            margin-bottom: 10px;
+        }
+
+        .job-card p {
+            margin: 5px 0;
+            color: #bdc3c7;
+        }
+
+        .job-card .btn {
+            margin-top: 10px;
+        }
+
+        .active-ride {
+            background: #27ae60;
+            border-color: #27ae60;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: relative;
+                height: auto;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+            .sidebar-menu {
+                display: flex;
+                flex-wrap: wrap;
+            }
+            .sidebar-menu li {
+                flex: 1 1 50%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-car"></i> Driver</h2>
+                <p>Dashboard</p>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="#" data-section="jobs" class="active"><i class="fas fa-search"></i> Available Jobs</a></li>
+                <li><a href="#" data-section="active-trip"><i class="fas fa-route"></i> Active Trip</a></li>
+                <li><a href="#" data-section="earnings"><i class="fas fa-dollar-sign"></i> Earnings Analytics</a></li>
+                <li><a href="#" data-section="feedback"><i class="fas fa-star"></i> Feedback</a></li>
+                <li><a href="#" data-section="profile"><i class="fas fa-user"></i> Profile</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- Available Jobs Section -->
+            <div id="jobs" class="section active">
+                <div class="card">
+                    <h3><i class="fas fa-search"></i> Job Radar</h3>
+                    <div id="job-list">
+                        <!-- Job cards will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Trip Section -->
+            <div id="active-trip" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-route"></i> Active Trip</h3>
+                    <div id="active-trip-content">
+                        <p>No active trip at the moment.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Earnings Analytics Section -->
+            <div id="earnings" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-chart-bar"></i> Earnings Analytics</h3>
+                    <div class="chart-container">
+                        <canvas id="earnings-chart"></canvas>
+                    </div>
+                    <div style="margin-top: 20px;">
+                        <h4>Summary</h4>
+                        <p><strong>Today's Earnings:</strong> $<span id="today-earnings">0</span></p>
+                        <p><strong>This Week:</strong> $<span id="week-earnings">0</span></p>
+                        <p><strong>This Month:</strong> $<span id="month-earnings">0</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Section -->
+            <div id="feedback" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-star"></i> Driver Feedback</h3>
+                    <div id="driver-feedback-list">
+                        <p>Loading feedback...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Section -->
+            <div id="profile" class="section">
+                <div class="card">
+                    <h3><i class="fas fa-user"></i> Driver Profile</h3>
+                    <form id="driver-profile-form">
+                        <div style="margin-bottom: 15px;">
+                            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Full Name</label>
+                            <input type="text" id="driver-name" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; background: #2c3e50; color: #ecf0f1;" placeholder="Enter your full name">
+                        </div>
+                        <div style="margin-bottom: 15px;">
+                            <label style="display: block; margin-bottom: 5px; font-weight: bold;">License Number</label>
+                            <input type="text" id="driver-license" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; background: #2c3e50; color: #ecf0f1;" placeholder="Enter your license number">
+                        </div>
+                        <div style="margin-bottom: 15px;">
+                            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Vehicle Model</label>
+                            <input type="text" id="driver-vehicle" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; background: #2c3e50; color: #ecf0f1;" placeholder="Enter your vehicle model">
+                        </div>
+                        <button type="submit" class="btn">Update Profile</button>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Sidebar navigation
+        document.querySelectorAll('.sidebar-menu a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const sectionId = this.getAttribute('data-section');
+                
+                // Hide all sections
+                document.querySelectorAll('.section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                
+                // Show selected section
+                document.getElementById(sectionId).classList.add('active');
+                
+                // Update active link
+                document.querySelectorAll('.sidebar-menu a').forEach(a => {
+                    a.classList.remove('active');
+                });
+                this.classList.add('active');
+            });
+        });
+
+        // Load driver profile
+        const driverProfile = JSON.parse(localStorage.getItem('driver_profile') || '{}');
+        document.getElementById('driver-name').value = driverProfile.name || '';
+        document.getElementById('driver-license').value = driverProfile.license || '';
+        document.getElementById('driver-vehicle').value = driverProfile.vehicle || '';
+
+        // Driver profile form
+        document.getElementById('driver-profile-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('driver-name').value;
+            const license = document.getElementById('driver-license').value;
+            const vehicle = document.getElementById('driver-vehicle').value;
+            
+            localStorage.setItem('driver_profile', JSON.stringify({name, license, vehicle}));
+            alert('Profile updated successfully!');
+        });
+
+        // Check for pending rides
+        function checkForJobs() {
+            const currentRide = JSON.parse(localStorage.getItem('current_ride'));
+            const jobList = document.getElementById('job-list');
+            
+            if (currentRide && currentRide.status === 'Pending') {
+                jobList.innerHTML = `
+                    <div class="job-card">
+                        <h4>New Ride Request</h4>
+                        <p><strong>Pickup:</strong> ${currentRide.pickup}</p>
+                        <p><strong>Destination:</strong> ${currentRide.destination}</p>
+                        <p><strong>Distance:</strong> ${currentRide.distance} km</p>
+                        <p><strong>Fare:</strong> $${currentRide.fare}</p>
+                        <button class="btn btn-success" onclick="acceptRide()">Accept Ride</button>
+                    </div>
+                `;
+            } else if (currentRide && currentRide.status === 'Accepted') {
+                jobList.innerHTML = '<p>You have an active ride. Check the Active Trip section.</p>';
+            } else {
+                jobList.innerHTML = '<p>No available jobs at the moment. Please check back later.</p>';
+            }
+        }
+
+        // Accept ride
+        function acceptRide() {
+            const currentRide = JSON.parse(localStorage.getItem('current_ride'));
+            const driverProfile = JSON.parse(localStorage.getItem('driver_profile') || '{}');
+            const driverName = driverProfile.name || 'Driver';
+            
+            currentRide.status = 'Accepted';
+            currentRide.driver_name = driverName;
+            localStorage.setItem('current_ride', JSON.stringify(currentRide));
+            
+            // 📤 SEND TO BACKEND: Notify server of ride acceptance
+            const acceptanceData = {
+                ride_id: currentRide.id,
+                driver_name: driverName
+            };
+            
+            fetch('/accept_ride', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(acceptanceData)
+            }).then(response => response.json()).then(data => {
+                console.log('✅ Ride acceptance sent to backend:', data);
+            }).catch(error => {
+                console.error('❌ Error sending acceptance:', error);
+            });
+            
+            // Update active trip section
+            updateActiveTrip();
+            
+            // Switch to active trip
+            document.querySelector('[data-section="active-trip"]').click();
+            
+            alert('✅ Ride accepted! Navigate to pickup location.');
+        }
+
+        // Update active trip
+        function updateActiveTrip() {
+            const currentRide = JSON.parse(localStorage.getItem('current_ride'));
+            const activeTripContent = document.getElementById('active-trip-content');
+            
+            if (currentRide && currentRide.status === 'Accepted') {
+                activeTripContent.innerHTML = `
+                    <div class="job-card active-ride">
+                        <h4>Active Trip</h4>
+                        <p><strong>Pickup:</strong> ${currentRide.pickup}</p>
+                        <p><strong>Destination:</strong> ${currentRide.destination}</p>
+                        <p><strong>Distance:</strong> ${currentRide.distance} km</p>
+                        <p><strong>Fare:</strong> $${currentRide.fare}</p>
+                        <button class="btn" onclick="completeRide()">Complete Ride</button>
+                    </div>
+                `;
+            } else {
+                activeTripContent.innerHTML = '<p>No active trip at the moment.</p>';
+            }
+        }
+
+        // Complete ride
+        function completeRide() {
+            const currentRide = JSON.parse(localStorage.getItem('current_ride'));
+            const driverProfile = JSON.parse(localStorage.getItem('driver_profile') || '{}');
+            
+            // Get customer name from the ride or use default
+            let customerName = 'Customer';
+            if (currentRide.customer_name) {
+                customerName = currentRide.customer_name;
+            }
+            
+            currentRide.status = 'Completed';
+            
+            // 📤 SEND TO BACKEND: Submit completed ride to server
+            const completedRideData = {
+                id: currentRide.id,
+                customer_name: customerName,
+                driver_name: driverProfile.name || 'Driver',
+                fare: currentRide.fare,
+                pickup: currentRide.pickup,
+                destination: currentRide.destination,
+                distance: currentRide.distance || 0,
+                timestamp: new Date().toISOString()
+            };
+            
+            // Send ride completion to backend
+            fetch('/complete_ride', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(completedRideData)
+            }).then(response => response.json()).then(data => {
+                console.log('✅ Ride sent to backend:', data);
+                console.log('📊 Total completed rides on server:', data.completed_rides_count);
+            }).catch(error => {
+                console.error('❌ Error sending ride to backend:', error);
+            });
+            
+            // Add to ride history (localStorage backup)
+            const history = JSON.parse(localStorage.getItem('ride_history') || '[]');
+            history.push(currentRide);
+            localStorage.setItem('ride_history', JSON.stringify(history));
+            
+            // Add to earnings
+            const earnings = JSON.parse(localStorage.getItem('driver_earnings') || '[]');
+            earnings.push({
+                amount: currentRide.fare,
+                date: new Date().toISOString().split('T')[0]
+            });
+            localStorage.setItem('driver_earnings', JSON.stringify(earnings));
+            
+            // Clear current ride
+            localStorage.removeItem('current_ride');
+            
+            // Update sections
+            checkForJobs();
+            updateActiveTrip();
+            updateEarnings();
+            loadDriverFeedback();
+            
+            alert('✅ Ride completed! Earnings updated and submitted to admin.');
+        }
+
+        // Load driver feedback
+        function loadDriverFeedback() {
+            const driverProfile = JSON.parse(localStorage.getItem('driver_profile') || '{}');
+            const driverName = driverProfile.name || null;
+            const feedbackList = document.getElementById('driver-feedback-list');
+
+            if (!driverName) {
+                feedbackList.innerHTML = '<p>Please set your driver name in Profile to view feedback.</p>';
+                return;
+            }
+
+            fetch(`/get_feedback?driver_name=${encodeURIComponent(driverName)}`)
+                .then(response => response.json())
+                .then(data => {
+                    const feedbacks = data.feedback || [];
+                    if (feedbacks.length === 0) {
+                        feedbackList.innerHTML = '<p>No feedback available for you yet.</p>';
+                        return;
+                    }
+
+                    feedbackList.innerHTML = feedbacks.map(entry => `
+                        <div class="feedback-item">
+                            <h4>${entry.customer} <span style="font-size:0.9rem; color:#fff;">(${entry.rating}/5)</span></h4>
+                            <p><strong>Comment:</strong> ${entry.comment}</p>
+                            <p><strong>Ride ID:</strong> ${entry.ride_id || 'N/A'}</p>
+                            <p><strong>Date:</strong> ${new Date(entry.timestamp).toLocaleString()}</p>
+                        </div>
+                    `).join('');
+                })
+                .catch(error => {
+                    console.error('❌ Error loading driver feedback:', error);
+                    feedbackList.innerHTML = '<p>Unable to load driver feedback at this time.</p>';
+                });
+        }
+
+        // Update earnings chart
+        function updateEarnings() {
+            const earnings = JSON.parse(localStorage.getItem('driver_earnings') || '[]');
+            
+            // Group by date
+            const earningsByDate = {};
+            earnings.forEach(e => {
+                earningsByDate[e.date] = (earningsByDate[e.date] || 0) + e.amount;
+            });
+            
+            const dates = Object.keys(earningsByDate).sort();
+            const amounts = dates.map(date => earningsByDate[date]);
+            
+            const ctx = document.getElementById('earnings-chart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Daily Earnings ($)',
+                        data: amounts,
+                        backgroundColor: '#e74c3c'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // Update summary
+            const today = new Date().toISOString().split('T')[0];
+            const todayEarnings = earningsByDate[today] || 0;
+            const weekEarnings = dates.filter(date => {
+                const d = new Date(date);
+                const weekAgo = new Date();
+                weekAgo.setDate(weekAgo.getDate() - 7);
+                return d >= weekAgo;
+            }).reduce((sum, date) => sum + earningsByDate[date], 0);
+            
+            const monthEarnings = dates.filter(date => {
+                const d = new Date(date);
+                const monthAgo = new Date();
+                monthAgo.setMonth(monthAgo.getMonth() - 1);
+                return d >= monthAgo;
+            }).reduce((sum, date) => sum + earningsByDate[date], 0);
+            
+            document.getElementById('today-earnings').textContent = todayEarnings.toFixed(2);
+            document.getElementById('week-earnings').textContent = weekEarnings.toFixed(2);
+            document.getElementById('month-earnings').textContent = monthEarnings.toFixed(2);
+        }
+
+        // Initialize
+        checkForJobs();
+        updateActiveTrip();
+        updateEarnings();
+        loadDriverFeedback();
+
+        // Check for updates every 2 seconds
+        setInterval(() => {
+            checkForJobs();
+            updateActiveTrip();
+            loadDriverFeedback();
+        }, 2000);
+    </script>
+</body>
+</html>
